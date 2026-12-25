@@ -1,0 +1,130 @@
+{
+ "answers": [
+  {
+   "q": "Q1 Delivered orders after cleaning",
+   "answer": "316,981",
+   "sql": "SELECT count(*) AS orders FROM orders;"
+  },
+  {
+   "q": "Q2 Net GMV by city since launch",
+   "answer": "Bengaluru, 32,123,772; Mumbai, 29,164,027; Gurugram, 17,017,373; Hyderabad, 16,815,853",
+   "sql": "SELECT city, round(sum(gmv-refund),0) AS net_gmv FROM orders WHERE post GROUP BY 1 ORDER BY 2 DESC;"
+  },
+  {
+   "q": "Q3 Night share since launch (%)",
+   "answer": "16.89",
+   "sql": "SELECT round(100*avg(night::INT),2) AS night_pct FROM orders WHERE post;"
+  },
+  {
+   "q": "Q4 AOV night vs day",
+   "answer": "night, 475.08; day, 575.3",
+   "sql": "SELECT night, round(avg(gmv),2) AS aov FROM orders WHERE post GROUP BY 1 ORDER BY 1 DESC;"
+  },
+  {
+   "q": "Q5 On-time % night vs day",
+   "answer": "night, 80.31; day, 66.58",
+   "sql": "SELECT night, round(100*avg(ontime::INT),2) AS ontime_pct FROM orders WHERE post GROUP BY 1 ORDER BY 1 DESC;"
+  },
+  {
+   "q": "Q6 Contribution margin per order (all store-nights charged)",
+   "answer": "night, -21.52; day, 97.17",
+   "sql": "SELECT night, round((sum(net_revenue-rider_cost-7) - CASE WHEN night THEN 2300*\n  (SELECT count(*) FROM stores WHERE night_enabled) * (date_diff('day',DATE '2026-09-28',(SELECT max(ts)::DATE FROM orders))+1)\n  ELSE 0 END)/count(*),2) AS cm_per_order FROM orders WHERE post GROUP BY night ORDER BY 1 DESC;"
+  },
+  {
+   "q": "Q7 Night CM per order by city, worst first",
+   "answer": "Hyderabad, -52.14; Gurugram, -50.65; Mumbai, -9.41; Bengaluru, -1.77",
+   "sql": "SELECT city, round(avg(cm),2) AS cm_per_night_order FROM orders WHERE post AND night GROUP BY 1 ORDER BY 2;"
+  },
+  {
+   "q": "Q8 Night repeat rate (%)",
+   "answer": "85.72",
+   "sql": "SELECT round(100*avg((n>=2)::INT),2) AS repeat_pct FROM (SELECT customer_id,count(*) n FROM orders WHERE post AND night GROUP BY 1);"
+  },
+  {
+   "q": "Q9 Refund rate (%)",
+   "answer": "night, 2.72; day, 1.81",
+   "sql": "SELECT night, round(100*sum(refund)/sum(gmv),2) AS refund_pct FROM orders WHERE post GROUP BY 1 ORDER BY 1 DESC;"
+  },
+  {
+   "q": "Q10 Duplicate rows removed",
+   "answer": "3,702",
+   "sql": "SELECT (SELECT count(*) FROM raw)-(SELECT count(*) FROM dedup) AS duplicates;"
+  },
+  {
+   "q": "Q11 Raw rows stamped in UTC",
+   "answer": "102,224",
+   "sql": "SELECT count(*) AS utc_rows FROM raw WHERE created_at LIKE '%Z';"
+  },
+  {
+   "q": "Q12 Night orders per assigned user and lift",
+   "answer": "free_delivery, 21,098, 15,754, 0.7467, 14.85; control, 20,902, 13,589, 0.6501, 0",
+   "sql": "WITH a AS (SELECT e.experiment_group g, count(DISTINCT e.customer_id) users, count(o.order_id) n\n  FROM exp e LEFT JOIN orders o ON o.customer_id=e.customer_id AND o.night AND o.post GROUP BY 1)\nSELECT g, users, n, round(n*1.0/users,4) AS per_user,\n  round(100*((n*1.0/users)/(SELECT n*1.0/users FROM a WHERE g='control')-1),2) AS lift_pct FROM a ORDER BY 1 DESC;"
+  }
+ ],
+ "dq": [
+  [
+   "Raw rows",
+   340249,
+   "-"
+  ],
+  [
+   "UTC timestamps (legacy_pos)",
+   "102,224",
+   "Added 5h30 before any night/day flag"
+  ],
+  [
+   "Non-standard city spellings",
+   102359,
+   "Mapped to 4 city names"
+  ],
+  [
+   "Duplicate rows",
+   3702,
+   "Removed after time and city fix"
+  ],
+  [
+   "Test order rows (after dedupe)",
+   900,
+   "Removed (is_test)"
+  ],
+  [
+   "Refund rows",
+   10005,
+   "Folded into parent order, not counted as orders"
+  ],
+  [
+   "Cancelled orders",
+   8661,
+   "Excluded"
+  ],
+  [
+   "Final delivered orders",
+   316981,
+   "-"
+  ]
+ ],
+ "facts": {
+  "srm": 0.33887923920748797,
+  "mape": 8.086127913034444,
+  "beh": {
+   "before launch": [
+    3.4539473684210527,
+    3.399128118188423
+   ],
+   "since launch": [
+    3.4391168599464765,
+    3.437303221118915
+   ]
+  },
+  "orders_per_store_night": 32.74888392857143,
+  "breakeven": 47.21859240663862,
+  "night_loss": -631513.4295999999,
+  "night_cm": -21.521774515216574,
+  "night_cm_refund": -34.43791396926013,
+  "day_cm": 97.17427785265578,
+  "scen": {
+   "control": -13.48689943827116,
+   "free_delivery": -28.452453544073457
+  }
+ }
+}
